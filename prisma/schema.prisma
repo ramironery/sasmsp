@@ -1,0 +1,112 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  ADMIN // MSP Owner
+  TECH  // MSP Technician
+}
+
+enum AssetStatus {
+  ONLINE
+  OFFLINE
+  MAINTENANCE
+  RETIRED
+}
+
+model Tenant {
+  id        String   @id @default(uuid())
+  name      String
+  plan      String   @default("FREE")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  users        User[]
+  clients      Client[]
+  assets       Asset[]
+  subscription Subscription?
+
+  @@map("tenants")
+}
+
+model User {
+  id           String   @id @default(uuid())
+  email        String   @unique
+  passwordHash String   @map("password_hash")
+  role         Role     @default(TECH)
+  
+  tenantId     String   @map("tenant_id")
+  tenant       Tenant   @relation(fields: [tenantId], references: [id])
+
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+
+  @@map("users")
+}
+
+model Client {
+  id          String   @id @default(uuid())
+  name        String
+  contactInfo String?  @map("contact_info")
+  
+  tenantId    String   @map("tenant_id")
+  tenant      Tenant   @relation(fields: [tenantId], references: [id])
+  
+  assets      Asset[]
+
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  @@map("clients")
+}
+
+model Asset {
+  id        String      @id @default(uuid())
+  hostname  String
+  ipAddress String?     @map("ip_address")
+  status    AssetStatus @default(OFFLINE)
+  specs     Json?       // CPU, RAM, Disk info stored as flexible JSON
+  
+  clientId  String      @map("client_id")
+  client    Client      @relation(fields: [clientId], references: [id])
+  
+  tenantId  String      @map("tenant_id")
+  tenant    Tenant      @relation(fields: [tenantId], references: [id])
+
+  createdAt DateTime    @default(now()) @map("created_at")
+  updatedAt DateTime    @updatedAt @map("updated_at")
+
+  @@map("assets")
+}
+
+model Subscription {
+  id        String   @id @default(uuid())
+  status    SubscriptionStatus @default(ACTIVE)
+  plan      SubscriptionPlan   @default(FREE)
+  validUntil DateTime?
+  
+  tenantId  String   @unique
+  tenant    Tenant   @relation(fields: [tenantId], references: [id])
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+enum SubscriptionStatus {
+  ACTIVE
+  CANCELED
+  PAST_DUE
+}
+
+enum SubscriptionPlan {
+  FREE
+  PRO
+}
